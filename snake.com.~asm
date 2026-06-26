@@ -1,0 +1,653 @@
+org 100h
+
+.data
+
+lebar_layar      db 60
+tinggi_layar     db 20
+
+
+snake_x          db 30, 29, 28, 27, 26, 95 dup(0)
+snake_y          db 10, 10, 10, 10, 10, 95 dup(0)
+panjang          dw 5
+arah             db 3
+
+
+makan_x          db 15
+makan_y          db 7
+
+
+skor             dw 0
+pilihan_menu     db 0
+tingkat_delay    dw 0E000h
+
+
+
+str_title_0      db "==================================================", "$"
+str_title_1      db "           GAME SNAKE ASCII - EMUB086             ", "$"
+str_title_2      db "==================================================", "$"
+str_menu_1       db "1. MULAI PERMAINAN (START GAME)", "$"
+str_menu_2       db "2. PANDUAN BERMAIN (INSTRUCTIONS)", "$"
+str_menu_3       db "3. INFORMASI PENGEMBANG (CREDITS)", "$"
+str_menu_4       db "4. KELUAR PROGRAM (EXIT)", "$"
+str_pilih        db "PILIH MENU [1-4]: ", "$"
+
+str_panduan_0    db "--- PANDUAN KONTROL PERMAINAN ---", "$"
+str_panduan_1    db "* Tekan 'W' -> Mengarahkan Ular ke ATAS", "$"
+str_panduan_2    db "* Tekan 'S' -> Mengarahkan Ular ke BAWAH", "$"
+str_panduan_3    db "* Tekan 'A' -> Mengarahkan Ular ke KIRI", "$"
+str_panduan_4    db "* Tekan 'D' -> Mengarahkan Ular ke KANAN", "$"
+str_panduan_5    db "* Ular akan bertambah panjang setiap memakan 'Q'", "$"
+str_panduan_6    db "* Game OVER jika menabrak '#' atau tubuh sendiri!", "$"
+str_kembali      db "Tekan tombol apa saja untuk kembali...", "$"
+
+str_credit_0     db "--- INFORMASI MAHASISWA / PENGEMBANG ---", "$"
+str_credit_1     db "Nama Lengkap : Elisa Marifatul ", "$"
+str_credit_2     db "Jurusan      : Teknik Informatika", "$"
+str_credit_3     db "Kampus       : STMIK Widya Utama", "$"
+str_credit_4     db "Proyek       : Tugas Akhir Bahasa Assembly 16-Bit", "$"
+
+str_game_skor    db "SKOR PERMAINAN ANDA: ", "$"
+str_game_over    db "GAME OVER! KEPALA ULAR MENABRAK RINTANGAN!", "$"
+str_thanks       db "Terima kasih telah memainkan game ini!", "$"
+
+.code
+
+main proc
+mov ax, @data
+mov ds, ax
+
+tampilkan_menu_utama:
+call clear_screen
+call sembunyikan_kursor
+
+
+mov dh, 3
+mov dl, 15
+call set_kursor_pos
+mov dx, offset str_title_0
+call cetak_string
+
+mov dh, 4
+mov dl, 15
+call set_kursor_pos
+mov dx, offset str_title_1
+call cetak_string
+
+mov dh, 5
+mov dl, 15
+call set_kursor_pos
+mov dx, offset str_title_2
+call cetak_string
+
+
+mov dh, 8
+mov dl, 20
+call set_kursor_pos
+mov dx, offset str_menu_1
+call cetak_string
+
+mov dh, 10
+mov dl, 20
+call set_kursor_pos
+mov dx, offset str_menu_2
+call cetak_string
+
+mov dh, 12
+mov dl, 20
+call set_kursor_pos
+mov dx, offset str_menu_3
+call cetak_string
+
+mov dh, 14
+mov dl, 20
+call set_kursor_pos
+mov dx, offset str_menu_4
+call cetak_string
+
+mov dh, 17
+mov dl, 20
+call set_kursor_pos
+mov dx, offset str_pilih
+call cetak_string
+
+ambil_input_menu:
+mov ah, 00h
+int 16h
+
+cmp al, '1'
+je jalankan_game_ular
+cmp al, '2'
+je jalankan_halaman_panduan
+cmp al, '3'
+je jalankan_halaman_credit
+cmp al, '4'
+je keluar_dari_aplikasi
+jmp ambil_input_menu
+
+jalankan_game_ular:
+call reset_status_game
+call clear_screen
+call gambar_dinding_pembatas
+jmp game_loop
+
+jalankan_halaman_panduan:
+call halaman_panduan
+jmp tampilkan_menu_utama
+
+jalankan_halaman_credit:
+call halaman_credit
+jmp tampilkan_menu_utama
+
+keluar_dari_aplikasi:
+call clear_screen
+mov dh, 10
+mov dl, 20
+call set_kursor_pos
+mov dx, offset str_thanks
+call cetak_string
+
+mov ah, 4Ch
+int 21h
+main endp
+
+
+game_loop proc
+call update_tampilan_skor
+call gambar_makanan_buah
+call hapus_ekor_lama
+call geser_struktur_tubuh
+
+
+mov ah, 01h
+int 16h
+jz gerak_otomatis
+
+mov ah, 00h
+int 16h
+call proses_kontrol_arah
+
+gerak_otomatis:
+call perbarui_posisi_kepala
+
+
+call cek_tabrakan_pagar
+call cek_tabrakan_badan
+call cek_proses_makan
+
+call cetak_visual_ular
+call eksekusi_waktu_tunda
+
+jmp game_loop
+game_loop endp
+
+
+
+clear_screen proc near
+mov ah, 00h
+mov al, 03h
+int 10h
+ret
+clear_screen endp
+
+sembunyikan_kursor proc near
+mov ah, 01h
+mov cx, 2607h
+int 10h
+ret
+sembunyikan_kursor endp
+
+set_kursor_pos proc near
+mov bh, 0
+mov ah, 02h
+int 10h
+ret
+set_kursor_pos endp
+
+cetak_string proc near
+mov ah, 09h
+int 21h
+ret
+cetak_string endp
+
+gambar_dinding_pembatas proc near
+
+mov cx, 61
+loop_pagar_horizontal:
+
+mov dh, 0
+mov dl, cl
+dec dl
+call set_kursor_pos
+mov al, '#'
+mov ah, 0Eh
+int 10h
+
+
+mov dh, tinggi_layar
+mov dl, cl
+dec dl
+call set_kursor_pos
+mov al, '#'
+mov ah, 0Eh
+int 10h
+loop loop_pagar_horizontal
+
+
+mov cl, tinggi_layar
+loop_pagar_vertikal:
+
+mov dh, cl
+mov dl, 0
+call set_kursor_pos
+mov al, '#'
+mov ah, 0Eh
+int 10h
+
+
+mov dh, cl
+mov dl, lebar_layar
+call set_kursor_pos
+mov al, '#'
+mov ah, 0Eh
+int 10h
+loop loop_pagar_vertikal
+ret
+gambar_dinding_pembatas endp
+
+
+reset_status_game proc near
+mov skor, 0
+mov panjang, 5
+mov arah, 3
+
+mov snake_x[0], 30
+mov snake_y[0], 10
+mov snake_x[1], 29
+mov snake_y[1], 10
+mov snake_x[2], 28
+mov snake_y[2], 10
+mov snake_x[3], 27
+mov snake_y[3], 10
+mov snake_x[4], 26
+mov snake_y[4], 10
+ret
+reset_status_game endp
+
+update_tampilan_skor proc near
+mov dh, 22
+mov dl, 0
+call set_kursor_pos
+mov dx, offset str_game_skor
+call cetak_string
+
+
+mov ax, skor
+add al, '0'
+mov ah, 0Eh
+int 10h
+ret
+update_tampilan_skor endp
+
+gambar_makanan_buah proc near
+mov dh, makan_y
+mov dl, makan_x
+call set_kursor_pos
+mov al, 'Q'
+mov bl, 0Ch
+mov cx, 1
+mov ah, 09h
+int 10h
+ret
+gambar_makanan_buah endp
+
+hapus_ekor_lama proc near
+mov si, panjang
+dec si
+mov dh, snake_y[si]
+mov dl, snake_x[si]
+call set_kursor_pos
+mov al, ' '
+mov ah, 0Eh
+int 10h
+ret
+hapus_ekor_lama endp
+
+geser_struktur_tubuh proc near
+mov cx, panjang
+dec cx
+mov si, panjang
+dec si
+loop_geser:
+mov al, snake_x[si-1]
+mov snake_x[si], al
+mov al, snake_y[si-1]
+mov snake_y[si], al
+dec si
+loop loop_geser
+ret
+geser_struktur_tubuh endp
+
+proses_kontrol_arah proc near
+
+cmp al, 'w'
+je belok_atas
+cmp al, 'W'
+je belok_atas
+
+cmp al, 's'
+je belok_bawah
+cmp al, 'S'
+je belok_bawah
+
+cmp al, 'a'
+je belok_kiri
+cmp al, 'A'
+je belok_kiri
+
+cmp al, 'd'
+je belok_kanan
+cmp al, 'D'
+je belok_kanan
+ret
+
+belok_atas:
+cmp arah, 1
+je selesai_filter
+mov arah, 0
+ret
+belok_bawah:
+cmp arah, 0
+je selesai_filter
+mov arah, 1
+ret
+belok_kiri:
+cmp arah, 3
+je selesai_filter
+mov arah, 2
+ret
+belok_kanan:
+cmp arah, 2
+je selesai_filter
+mov arah, 3
+selesai_filter:
+ret
+proses_kontrol_arah endp
+
+perbarui_posisi_kepala proc near
+cmp arah, 0
+je kepala_maju_atas
+cmp arah, 1
+je kepala_maju_bawah
+cmp arah, 2
+je kepala_maju_kiri
+cmp arah, 3
+je kepala_maju_kanan
+ret
+
+kepala_maju_atas:
+dec snake_y[0]
+ret
+kepala_maju_bawah:
+inc snake_y[0]
+ret
+kepala_maju_kiri:
+dec snake_x[0]
+ret
+kepala_maju_kanan:
+inc snake_x[0]
+ret
+perbarui_posisi_kepala endp
+
+
+cek_tabrakan_pagar proc near
+cmp snake_x[0], 0
+jle aksi_game_over
+
+mov al, lebar_layar
+cmp snake_x[0], al
+jge aksi_game_over
+
+cmp snake_y[0], 0
+jle aksi_game_over
+
+mov al, tinggi_layar
+cmp snake_y[0], al
+jge aksi_game_over
+ret
+cek_tabrakan_pagar endp
+
+cek_tabrakan_badan proc near
+mov cx, panjang
+dec cx
+mov si, 1
+loop_cek_badan:
+mov al, snake_x[0]
+cmp al, snake_x[si]
+jne lanjut_iterasi_badan
+
+mov al, snake_y[0]
+cmp al, snake_y[si]
+je aksi_game_over
+
+lanjut_iterasi_badan:
+inc si
+loop loop_cek_badan
+ret
+cek_tabrakan_badan endp
+
+cek_proses_makan proc near
+mov al, snake_x[0]
+cmp al, makan_x
+jne lewati_proses_makan
+
+mov al, snake_y[0]
+cmp al, makan_y
+jne lewati_proses_makan
+
+
+inc skor
+inc panjang
+
+
+mov ah, 00h
+int 1Ah
+
+mov ax, dx
+xor dx, dx
+mov cx, 50
+div cx
+add dl, 5
+mov makan_x, dl
+
+mov ax, ax
+xor dx, dx
+mov cx, 14
+div cx
+add dl, 3
+mov makan_y, dl
+
+lewati_proses_makan:
+ret
+cek_proses_makan endp
+
+cetak_visual_ular proc near
+mov cx, panjang
+mov si, 0
+loop_cetak_ular:
+mov dh, snake_y[si]
+mov dl, snake_x[si]
+call set_kursor_pos
+
+cmp si, 0
+je gambar_bagian_kepala
+
+
+mov al, 254
+mov bl, 02h
+jmp kirim_perintah_gambar
+
+gambar_bagian_kepala:
+
+cmp arah, 0
+je kepala_panah_atas
+cmp arah, 1
+je kepala_panah_bawah
+cmp arah, 2
+je kepala_panah_kiri
+cmp arah, 3
+je kepala_panah_kanan
+
+kepala_panah_atas:
+mov al, '^'
+jmp set_warna_kepala
+kepala_panah_bawah:
+mov al, 'v'
+jmp set_warna_kepala
+kepala_panah_kiri:
+mov al, '<'
+jmp set_warna_kepala
+kepala_panah_kanan:
+mov al, '>'
+
+set_warna_kepala:
+mov bl, 0Ah
+
+kirim_perintah_gambar:
+mov cx, 1
+mov ah, 09h
+int 10h
+
+inc si
+mov ax, panjang
+cmp si, ax
+jl loop_cetak_ular
+ret
+cetak_visual_ular endp
+
+eksekusi_waktu_tunda proc near
+mov cx, 00h
+mov dx, tingkat_delay
+mov ah, 86h
+int 15h
+ret
+eksekusi_waktu_tunda endp
+
+
+halaman_panduan proc near
+call clear_screen
+
+mov dh, 4
+mov dl, 15
+call set_kursor_pos
+mov dx, offset str_panduan_0
+call cetak_string
+
+mov dh, 7
+mov dl, 15
+call set_kursor_pos
+mov dx, offset str_panduan_1
+call cetak_string
+
+mov dh, 9
+mov dl, 15
+call set_kursor_pos
+mov dx, offset str_panduan_2
+call cetak_string
+
+mov dh, 11
+mov dl, 15
+call set_kursor_pos
+mov dx, offset str_panduan_3
+call cetak_string
+
+mov dh, 13
+mov dl, 15
+call set_kursor_pos
+mov dx, offset str_panduan_4
+call cetak_string
+
+mov dh, 16
+mov dl, 15
+call set_kursor_pos
+mov dx, offset str_panduan_5
+call cetak_string
+
+mov dh, 18
+mov dl, 15
+call set_kursor_pos
+mov dx, offset str_panduan_6
+call cetak_string
+
+mov dh, 21
+mov dl, 15
+call set_kursor_pos
+mov dx, offset str_kembali
+call cetak_string
+
+mov ah, 00h
+int 16h
+ret
+halaman_panduan endp
+
+halaman_credit proc near
+call clear_screen
+
+mov dh, 4
+mov dl, 15
+call set_kursor_pos
+mov dx, offset str_credit_0
+call cetak_string
+
+mov dh, 7
+mov dl, 15
+call set_kursor_pos
+mov dx, offset str_credit_1
+call cetak_string
+
+mov dh, 9
+mov dl, 15
+call set_kursor_pos
+mov dx, offset str_credit_2
+call cetak_string
+
+mov dh, 11
+mov dl, 15
+call set_kursor_pos
+mov dx, offset str_credit_3
+call cetak_string
+
+mov dh, 13
+mov dl, 15
+call set_kursor_pos
+mov dx, offset str_credit_4
+call cetak_string
+
+mov dh, 18
+mov dl, 15
+call set_kursor_pos
+mov dx, offset str_kembali
+call cetak_string
+
+mov ah, 00h
+int 16h
+ret
+halaman_credit endp
+
+aksi_game_over proc near
+
+mov dh, 22
+mov dl, 10
+call set_kursor_pos
+mov dx, offset str_game_over
+call cetak_string
+
+mov ah, 00h
+int 16h
+jmp tampilkan_menu_utama
+aksi_game_over endp
+
+end main
+
+
+
+; [SOURCE]: C:\assembly\snake.asm
